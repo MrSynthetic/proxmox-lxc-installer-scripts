@@ -253,15 +253,20 @@ Wants=network-online.target
 [Service]
 Type=notify
 EnvironmentFile=/opt/media-stack/.env
-ExecStart=/usr/bin/rclone mount ${RCLONE_REMOTE} /mnt/cloud \
+ExecStart=/usr/bin/rclone mount crypt: /mnt/cloud \
   --allow-other \
+  --uid 0 \
+  --gid 0 \
+  --umask 002 \
   --dir-cache-time 1000h \
-  --poll-interval 15s \
+  --poll-interval 30s \
   --vfs-cache-mode full \
   --vfs-cache-max-size 50G \
   --vfs-cache-max-age 48h \
   --cache-dir /data/scratch/rclone-cache \
-  --umask 002 \
+  --buffer-size 256M \
+  --transfers 8 \
+  --checkers 8 \
   --log-file /data/logs/rclone-cloud.log \
   --log-level INFO
 ExecStop=/bin/fusermount3 -uz /mnt/cloud
@@ -341,6 +346,10 @@ pct push "$CTID" /tmp/media-inside.sh /root/media-inside.sh -perms 755
 pct exec "$CTID" -- bash /root/media-inside.sh
 
 echo
+
+echo "Checking rclone cloud mount..."
+pct exec "$CTID" -- bash -lc 'rclone lsd crypt:Media || true; systemctl restart rclone-cloud; sleep 5; ls -la /mnt/cloud/Media || true'
+
 echo "Done. URLs:"
 echo "Homepage:  http://10.10.10.160:3000"
 echo "Jellyfin:  http://10.10.10.160:8096"
